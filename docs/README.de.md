@@ -14,11 +14,13 @@
 ## Funktionen
 
 - regelmäßige Synchronisierung eines konfigurierbaren Zeitraums;
-- stabile Google-Calendar-Ereignisse statt Duplikate;
+- stabile Google-Calendar-Ereignisse statt Duplikate, optional mit Erhalt vergangener Termine (`GOOGLE_CALENDAR_KEEP_PAST_EVENTS`);
 - Räume, Lehrkräfte, Vertretungen, Sonderstunden und optionale Ausfälle;
-- anpassbare Ereignistitel, Fach-Emojis und durchgestrichene abgesagte Stunden;
+- optionale Synchronisierung von Klassenarbeiten/Prüfungen (`SYNC_EXAMS_ENABLED`) sowie Schulterminen und Ferien (`SYNC_SCHOOL_EVENTS_ENABLED`);
+- anpassbare Ereignistitel für Stunden und Prüfungen, Fach-Emojis und durchgestrichene abgesagte Stunden;
+- Änderungsprotokoll (`data/changes.json`) und optionaler HTTPS-Webhook (`SYNC_WEBHOOK_URL`);
 - korrekte Zeitzonen- und Sommerzeitbehandlung für `Europe/Berlin`;
-- optionaler Nur-Lese-Zugriff per MCP für KI-Agenten: Elternbriefe, Nachrichten, Hausaufgaben, Stundenplan;
+- optionaler Nur-Lese-Zugriff per MCP (`/mcp`, `MCP_TOKEN`) für KI-Agenten: Elternbriefe, Nachrichten, Anhang-Links, Hausaufgaben, Stundenplan, Prüfungen und Schultermine;
 - lokaler Health-Check und privacy-reduzierte Statusdateien;
 - unprivilegierter Docker-Container mit schreibgeschütztem Dateisystem.
 
