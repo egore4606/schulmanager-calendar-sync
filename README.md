@@ -20,28 +20,32 @@
 
 ## What it does
 
-The service polls a rolling timetable window, converts lessons into stable calendar events, and reconciles those events with a Google Calendar. Repeated syncs update only what changed and remove only events previously created by this project.
+The service polls a rolling timetable window, normalizes lessons, optional exams, and optional school calendar events into stable calendar entries, and reconciles them with a Google Calendar. Repeated syncs update only what changed and remove only events previously created by this project. Optionally, it also records schedule diffs to a webhook and exposes a read-only MCP endpoint for AI agents.
 
 | Capability | Behavior |
 | --- | --- |
 | 🔄 Continuous sync | Runs immediately and then at a configurable interval |
 | 🧭 Timezone aware | Handles Europe/Berlin daylight-saving transitions |
-| 🧩 Stable events | Inserts, updates, skips, and removes events deterministically |
+| 🧩 Stable events | Inserts, updates, skips, and removes events deterministically; optionally preserves past events (`GOOGLE_CALENDAR_KEEP_PAST_EVENTS`) |
 | 🏫 Lesson changes | Supports substitutions, special lessons, rooms, teachers, and cancellations |
-| 🎨 Custom titles | Supports title templates, per-subject emoji icons, and optional cancelled-title strikethrough |
+| 📝 Exams & school events | Optionally syncs exams / Klassenarbeiten (`SYNC_EXAMS_ENABLED`) and school calendar events / holidays (`SYNC_SCHOOL_EVENTS_ENABLED`) |
+| 🎨 Custom titles | Supports lesson and exam title templates, per-subject emoji icons, and optional cancelled-title strikethrough |
+| 📣 Change notifications | Saves added, removed, and changed events in `data/changes.json`; optionally POSTs them to a configured HTTPS webhook (HTTP loopback allowed) |
+| 🤖 Read-only MCP endpoint | Optional `/mcp` endpoint (`MCP_TOKEN`) giving AI agents read-only access to letters, messages, attachments, homework, timetable, exams, and school events |
 | 🔐 Local secrets | Tokens and service-account credentials stay in `.env` and `data/` |
 | 🩺 Health checks | Exposes a minimal local `/health` endpoint without calendar identifiers |
-| 📣 Change notifications | Saves added, removed, and changed lessons in `data/changes.json`; optionally POSTs them to a configured HTTPS webhook (HTTP loopback allowed) |
 | 🐳 Self-hosted | Runs as an unprivileged, read-only Docker container |
 
 ```mermaid
 flowchart LR
-    A[Schulmanager Online] -->|Authorized bearer token| B[Schedule fetcher]
-    B --> C[Normalize and merge lessons]
-    C --> D[Privacy-safe local snapshot]
+    A[Schulmanager Online] -->|Authorized bearer token| B[Schedule, exam & event fetcher]
+    B --> C[Normalize and merge events]
+    C --> D[Privacy-safe local snapshot & diff]
+    D -->|Optional HTTPS POST| H[Change webhook]
     C --> E[Google Calendar reconciliation]
     E -->|Insert / update / delete managed events| F[Google Calendar]
-    B --> G[Local health status]
+    B --> G[Local /health status]
+    A -->|On-demand read-only| M[Optional /mcp endpoint for AI agents]
 ```
 
 ## Quick start with Docker Compose
@@ -101,16 +105,18 @@ For predictable deployments, pin a release such as `0.2.0` instead of `latest`.
 
 - The default window covers two weeks in the past and two weeks ahead, aligned to complete school weeks.
 - Adjacent identical lessons are merged into a single event unless disabled.
-- Google event IDs are derived from stable Schulmanager lesson identifiers.
+- Set `SYNC_EXAMS_ENABLED=true` to also sync exams (Klassenarbeiten) with customizable exam titles (`GOOGLE_CALENDAR_EXAM_TITLE_TEMPLATE`).
+- Set `SYNC_SCHOOL_EVENTS_ENABLED=true` to also sync school calendar events and holidays (all-day events are marked free/transparent in Google Calendar; recurring events are not supported).
+- Google event IDs are derived from stable Schulmanager lesson, exam, and school-event identifiers.
 - Only events marked `managedBy=schulmanager-calendar-sync` are reconciled or removed.
 - Set `GOOGLE_CALENDAR_KEEP_PAST_EVENTS=true` to preserve managed events from past days in Google Calendar even when they disappear upstream.
 - A managed event deleted outside the service is restored on the next sync instead of aborting the run.
-- Cancelled lessons are excluded by default.
+- Cancelled lessons are excluded by default (`SYNC_INCLUDE_CANCELLED=false`).
 - Normalized snapshots deliberately omit raw Schulmanager response objects.
 
 ## Access for AI agents
 
-Set `MCP_TOKEN` to enable a read-only [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`. Agents can then read letters to parents, messages, homework, and the live timetable. See the [configuration reference](docs/CONFIGURATION.md#mcp-endpoint-for-ai-agents).
+Set `MCP_TOKEN` (at least 32 characters) to enable a read-only [MCP](https://modelcontextprotocol.io/) endpoint over streamable HTTP at `POST /mcp` on the same loopback port as `/health`. AI agents can read unread overview counts, letters to parents (Elternbriefe), messenger conversations, confidential attachment download links, homework, live timetable, exams, and school calendar events/holidays — on demand, without writing them to disk or modifying anything in Schulmanager. See the [configuration reference](docs/CONFIGURATION.md#mcp-endpoint-for-ai-agents).
 
 ## Configuration
 
@@ -124,13 +130,18 @@ The most common settings are:
 | `SYNC_INTERVAL_MINUTES` | `30` | Polling interval |
 | `SYNC_PAST_WEEKS` | `2` | Completed weeks retained behind today |
 | `SYNC_FUTURE_WEEKS` | `2` | Weeks synchronized ahead |
+| `SYNC_EXAMS_ENABLED` | `false` | Also sync exams (Klassenarbeiten) as calendar events |
+| `SYNC_SCHOOL_EVENTS_ENABLED` | `false` | Also sync school calendar events and holidays |
+| `SYNC_WEBHOOK_URL` | empty | Optional HTTPS (or loopback HTTP) webhook receiving `data/changes.json` |
 | `GOOGLE_CALENDAR_SYNC_ENABLED` | `false` | Enable Google Calendar writes |
 | `GOOGLE_CALENDAR_ID` | empty | Calendar to manage |
 | `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` | `/data/google-service-account.json` | Mounted credentials file |
-| `GOOGLE_CALENDAR_TITLE_TEMPLATE` | `({location}) {icon} {summary}` | Customize event titles |
+| `GOOGLE_CALENDAR_TITLE_TEMPLATE` | `({location}) {icon} {summary}` | Customize lesson event titles |
+| `GOOGLE_CALENDAR_EXAM_TITLE_TEMPLATE` | `📝 {type}: {subjectName}` | Customize exam event titles |
 | `GOOGLE_CALENDAR_STRIKETHROUGH_CANCELLED` | `false` | Visually mark included cancelled lessons |
 | `GOOGLE_CALENDAR_SUBJECT_ICONS_FILE` | `${DATA_DIR}/subject-icons.json` | Customize per-subject emoji icons |
 | `GOOGLE_CALENDAR_KEEP_PAST_EVENTS` | `false` | Keep past days' events in Google Calendar |
+| `MCP_TOKEN` | empty | Enable read-only `POST /mcp` endpoint for AI agents (min. 32 chars) |
 
 Full details: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 

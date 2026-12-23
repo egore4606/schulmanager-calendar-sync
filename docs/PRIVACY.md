@@ -9,7 +9,7 @@ This project processes school timetable information. Depending on the Schulmanag
 3. Raw response objects are discarded before `schedule.json` is written.
 4. Normalized events are sent to the configured Google Calendar when synchronization is enabled.
 5. When `SYNC_WEBHOOK_URL` is set, the contents of `changes.json` are sent to that URL at the end of each run that found changes. Use `https` and an endpoint you control.
-6. When `MCP_TOKEN` is set, clients with that token can read letters, messages, homework, and timetable data. It is fetched on demand and not stored, but the client, such as an AI agent and its model provider, receives it.
+6. When `MCP_TOKEN` is set, clients with that token can read letters, messages, confidential attachment download links, homework, timetable, exams, and school events. It is fetched on demand and not stored, but the client, such as an AI agent and its model provider, receives it.
 7. Refreshed bearer tokens are stored locally with restrictive file permissions where supported.
 
 ## Local files
