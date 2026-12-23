@@ -356,24 +356,72 @@ const HTML_ENTITIES = {
   ndash: "–", mdash: "—", bdquo: "„", ldquo: "“", rdquo: "”", hellip: "…", euro: "€"
 };
 
+const LINE_BREAK_AFTER = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "ul", "ol"]);
+const HIDDEN_CONTENT = new Set(["script", "style"]);
+
+// Builds plain text in a single pass over the markup. The result is not safe
+// to insert into HTML: decoded text may contain "<".
 export function htmlToText(html) {
-  return String(html || "")
-    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (match, href, label) =>
-      label.replace(/<[^>]*>/g, "").trim() === href ? href : `${label} (${href})`
-    )
-    .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|tr|ul|ol)>/gi, "\n")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
-    .replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w+);/gi, (match, entity) => {
-      if (entity[0] !== "#") {
-        return HTML_ENTITIES[entity] ?? match;
-      }
-      const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
-      return code <= 0x10ffff ? String.fromCodePoint(code) : match;
-    })
+  const source = String(html || "");
+  let output = "";
+  let position = 0;
+  let hiddenBy = null;
+  let link = null;
+
+  while (position < source.length) {
+    const open = source.indexOf("<", position);
+    const close = open < 0 ? -1 : source.indexOf(">", open);
+    if (close < 0) {
+      output += hiddenBy ? "" : decodeEntities(source.slice(position));
+      break;
+    }
+    output += hiddenBy ? "" : decodeEntities(source.slice(position, open));
+    if (!/[a-z/!]/i.test(source[open + 1])) {
+      output += hiddenBy ? "" : "<";
+      position = open + 1;
+      continue;
+    }
+
+    const tag = source.slice(open + 1, close);
+    const isClosing = tag.startsWith("/");
+    const name = tag.match(/^\/?([a-z][a-z0-9]*)/i)?.[1].toLowerCase();
+    position = close + 1;
+
+    if (hiddenBy) {
+      hiddenBy = isClosing && name === hiddenBy ? null : hiddenBy;
+    } else if (HIDDEN_CONTENT.has(name)) {
+      hiddenBy = isClosing ? null : name;
+    } else if (name === "br" || (isClosing && LINE_BREAK_AFTER.has(name))) {
+      output += "\n";
+    } else if (name === "li" && !isClosing) {
+      output += "\n- ";
+    } else if (name === "a" && !isClosing) {
+      link = { href: linkTarget(tag), start: output.length };
+    } else if (name === "a" && link) {
+      const label = output.slice(link.start).trim();
+      output += link.href && link.href !== label ? ` (${link.href})` : "";
+      link = null;
+    }
+  }
+
+  return output
     .replace(/[ \t\u00a0]+/g, " ")
-    .replace(/ *\n */g, "\n")
+    .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function linkTarget(tag) {
+  const match = tag.match(/\shref=(?:"([^"]*)"|'([^']*)')/i);
+  return decodeEntities(match?.[1] ?? match?.[2] ?? "");
+}
+
+function decodeEntities(text) {
+  return text.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w{1,10});/gi, (match, entity) => {
+    if (entity[0] !== "#") {
+      return HTML_ENTITIES[entity] ?? match;
+    }
+    const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+    return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  });
 }

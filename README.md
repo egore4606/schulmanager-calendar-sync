@@ -95,7 +95,7 @@ cp docker-compose.ghcr.yml docker-compose.yml
 docker compose up -d
 ```
 
-For predictable deployments, pin a release such as `v0.1.0` instead of `latest`.
+For predictable deployments, pin a release such as `0.2.0` instead of `latest`.
 
 ## How events are managed
 

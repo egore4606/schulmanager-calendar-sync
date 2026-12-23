@@ -139,4 +139,12 @@ test("htmlToText keeps structure, links and special characters", () => {
     "Grüße & Info\n\n- One\n- Two\nForm (https://school.example/x)"
   );
   assert.equal(htmlToText("&amp;lt; &#x41;&#66;"), "&lt; AB");
+  assert.equal(htmlToText("1 < 2 and 3 > 2<br>next &unknown;"), "1 < 2 and 3 > 2\nnext &unknown;");
+  assert.equal(
+    htmlToText('<a href="https://school.example/?a=1&amp;b=2">https://school.example/?a=1&amp;b=2</a>'),
+    "https://school.example/?a=1&b=2"
+  );
+  assert.equal(htmlToText("<scr<script>x</script>ipt>text<STYLE>p{}</STYLE> end"), "xipt>text end");
+  assert.equal(htmlToText("unfinished <b"), "unfinished <b");
+  assert.equal(htmlToText(null), "");
 });
