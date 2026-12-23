@@ -147,4 +147,5 @@ test("htmlToText keeps structure, links and special characters", () => {
   assert.equal(htmlToText("<scr<script>x</script>ipt>text<STYLE>p{}</STYLE> end"), "xipt>text end");
   assert.equal(htmlToText("unfinished <b"), "unfinished <b");
   assert.equal(htmlToText(null), "");
+  assert.equal(htmlToText("&eacute;&agrave;&Oslash;&middot;&yuml;&nbsp;&constructor;"), "éàØ·ÿ &constructor;");
 });

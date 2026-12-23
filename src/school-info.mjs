@@ -350,10 +350,23 @@ function fullName(person) {
   return [person?.firstname, person?.lastname].filter(Boolean).join(" ");
 }
 
+// Named entities for the code points 160 to 255, in order.
+const LATIN1_ENTITIES = `
+  nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg
+  plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34
+  iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml
+  Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave
+  Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil
+  egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde
+  ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml
+`.trim().split(/\s+/);
+
 const HTML_ENTITIES = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
-  auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß",
-  ndash: "–", mdash: "—", bdquo: "„", ldquo: "“", rdquo: "”", hellip: "…", euro: "€"
+  ...Object.fromEntries(
+    LATIN1_ENTITIES.map((name, index) => [name, String.fromCodePoint(160 + index)])
+  ),
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", ndash: "–", mdash: "—", bull: "•",
+  sbquo: "‚", lsquo: "‘", rsquo: "’", bdquo: "„", ldquo: "“", rdquo: "”", hellip: "…", euro: "€"
 };
 
 const LINE_BREAK_AFTER = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "ul", "ol"]);
@@ -419,7 +432,7 @@ function linkTarget(tag) {
 function decodeEntities(text) {
   return text.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w{1,10});/gi, (match, entity) => {
     if (entity[0] !== "#") {
-      return HTML_ENTITIES[entity] ?? match;
+      return Object.hasOwn(HTML_ENTITIES, entity) ? HTML_ENTITIES[entity] : match;
     }
     const code = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
     return code <= 0x10ffff ? String.fromCodePoint(code) : match;
