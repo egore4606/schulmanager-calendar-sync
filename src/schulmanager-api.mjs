@@ -129,6 +129,34 @@ export class SchulmanagerApi {
     return examsResult.data || [];
   }
 
+  // Holidays are included. Recurring events are returned separately by the API
+  // as unexpanded rules and are not supported.
+  async getSchoolEvents({ start, end }) {
+    const data = await this.callEndpoint("calendar", "get-events-for-user", {
+      start,
+      end,
+      includeHolidays: true
+    });
+    return data?.nonRecurringEvents || [];
+  }
+
+  async callEndpoint(moduleName, endpointName, parameters) {
+    const payload = {
+      bundleVersion: await this.getBundleVersion(),
+      requests: [{ moduleName, endpointName, ...(parameters ? { parameters } : {}) }]
+    };
+    const json = await this.#postJson("/api/calls", payload, endpointName);
+    const result = json?.results?.[0];
+    if (result?.status !== 200) {
+      const error = new Error(
+        `${endpointName} failed with status ${result?.status ?? "unknown"}.`
+      );
+      error.status = result?.status;
+      throw error;
+    }
+    return result.data;
+  }
+
   async getBundleVersion() {
     if (this.bundleVersion) {
       return this.bundleVersion;

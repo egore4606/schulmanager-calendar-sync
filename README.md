@@ -108,6 +108,10 @@ For predictable deployments, pin a release such as `v0.1.0` instead of `latest`.
 - Cancelled lessons are excluded by default.
 - Normalized snapshots deliberately omit raw Schulmanager response objects.
 
+## Access for AI agents
+
+Set `MCP_TOKEN` to enable a read-only [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`. Agents can then read letters to parents, messages, homework, and the live timetable. See the [configuration reference](docs/CONFIGURATION.md#mcp-endpoint-for-ai-agents).
+
 ## Configuration
 
 The most common settings are:

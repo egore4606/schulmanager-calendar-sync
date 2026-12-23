@@ -1,12 +1,14 @@
 import { createHash, createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { isoDateInTimeZone } from "./date-range.mjs";
+import { addDays, isoDateInTimeZone } from "./date-range.mjs";
 import { rfc3339WithOffset } from "./timezone.mjs";
 import { loadSubjectIconMapping, subjectIcon } from "./subject-icons.mjs";
 
 const MANAGED_BY = "schulmanager-calendar-sync";
 const DEFAULT_TITLE_TEMPLATE = "({location}) {icon} {summary}";
 const DEFAULT_EXAM_TITLE_TEMPLATE = "📝 {type}: {subjectName}";
+const SCHOOL_EVENT_TITLE_TEMPLATE = "🏫 {summary}";
+const HOLIDAY_TITLE_TEMPLATE = "🏖️ {summary}";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API_ROOT = "https://www.googleapis.com/calendar/v3";
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -138,14 +140,21 @@ function googleEventDate(event, timezone) {
     }
   }
 
-  const rawDate = event?.start?.date || event?.end?.date;
-  if (typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
-    return rawDate;
+  // The end date of an all-day event is exclusive.
+  if (isIsoDate(event?.end?.date)) {
+    return addDays(event.end.date, -1);
+  }
+  if (isIsoDate(event?.start?.date)) {
+    return event.start.date;
   }
 
   const uid = event?.extendedProperties?.private?.schulmanagerUid;
   const uidMatch = typeof uid === "string" ? uid.match(/\b(\d{4}-\d{2}-\d{2})\b/) : null;
   return uidMatch ? uidMatch[1] : null;
+}
+
+function isIsoDate(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 function safeIsoDateInTimeZone(date, timezone) {
@@ -173,11 +182,18 @@ export function buildDesiredGoogleEvents(events) {
       : undefined;
   const desiredEvents = new Map();
   for (const event of events) {
-    const eventTemplate = event.sourceType === "exam" ? examTemplate : template;
+    const eventTemplate = selectTitleTemplate(event, { template, examTemplate });
     const googleEvent = toGoogleEvent(event, { template: eventTemplate, iconMapping });
     desiredEvents.set(googleEvent.id, googleEvent);
   }
   return desiredEvents;
+}
+
+function selectTitleTemplate(event, { template, examTemplate }) {
+  if (event.sourceType === "schoolEvent") {
+    return event.holiday ? HOLIDAY_TITLE_TEMPLATE : SCHOOL_EVENT_TITLE_TEMPLATE;
+  }
+  return event.sourceType === "exam" ? examTemplate : template;
 }
 
 function toGoogleEvent(event, { template, iconMapping }) {
@@ -191,14 +207,7 @@ function toGoogleEvent(event, { template, iconMapping }) {
         : title,
     description: event.description || "",
     location: event.location || "",
-    start: {
-      dateTime: rfc3339WithOffset(event.date, event.startTime, timeZone),
-      timeZone
-    },
-    end: {
-      dateTime: rfc3339WithOffset(event.date, event.endTime, timeZone),
-      timeZone
-    },
+    ...googleEventSpan(event, timeZone),
     status: "confirmed",
     extendedProperties: {
       private: {
@@ -206,6 +215,22 @@ function toGoogleEvent(event, { template, iconMapping }) {
         schulmanagerUid: event.uid
       }
     }
+  };
+}
+
+function googleEventSpan(event, timeZone) {
+  const endDate = event.endDate || event.date;
+  if (event.allDay) {
+    return {
+      start: { date: event.date },
+      end: { date: addDays(endDate, 1) },
+      // Holidays must not show up as weeks of busy time.
+      transparency: "transparent"
+    };
+  }
+  return {
+    start: { dateTime: rfc3339WithOffset(event.date, event.startTime, timeZone), timeZone },
+    end: { dateTime: rfc3339WithOffset(endDate, event.endTime, timeZone), timeZone }
   };
 }
 
@@ -272,6 +297,8 @@ function isSameGoogleEvent(existing, desired) {
     (existing.description || "") === (desired.description || "") &&
     (existing.location || "") === (desired.location || "") &&
     existing.status === desired.status &&
+    existing.start?.date === desired.start.date &&
+    existing.end?.date === desired.end.date &&
     existing.start?.dateTime === desired.start.dateTime &&
     existing.start?.timeZone === desired.start.timeZone &&
     existing.end?.dateTime === desired.end.dateTime &&
@@ -497,10 +524,4 @@ function envFlag(name) {
   return ["1", "true", "yes", "on"].includes(
     String(process.env[name] || "").toLowerCase()
   );
-}
-
-function addDays(date, days) {
-  const value = new Date(`${date}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
 }

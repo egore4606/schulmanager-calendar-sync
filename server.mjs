@@ -4,6 +4,8 @@ import {
   isGoogleCalendarSyncEnabled,
   pushGoogleCalendar
 } from "./src/google-calendar-sync.mjs";
+import { createMcpHandler, getMcpToken } from "./src/mcp.mjs";
+import { SchoolInfo } from "./src/school-info.mjs";
 import { syncSchedule } from "./src/sync.mjs";
 import { getWebhookUrl, hasChanges, sendWebhook } from "./src/webhook.mjs";
 
@@ -11,6 +13,10 @@ const PORT = Number(process.env.PORT || 8080);
 const DATA_DIR = process.env.DATA_DIR || "/data";
 const INTERVAL_MINUTES = Number(process.env.SYNC_INTERVAL_MINUTES || 30);
 const WEBHOOK_URL = getWebhookUrl();
+const MCP_TOKEN = getMcpToken();
+const handleMcp = MCP_TOKEN
+  ? createMcpHandler({ token: MCP_TOKEN, info: new SchoolInfo({ dataDir: DATA_DIR }) })
+  : null;
 
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535.");
@@ -33,6 +39,11 @@ const server = http.createServer(async (request, response) => {
 
     if (url.pathname === "/health" && ["GET", "HEAD"].includes(request.method)) {
       sendJson(response, lastStatus.ok ? 200 : 503, lastStatus);
+      return;
+    }
+
+    if (handleMcp && url.pathname === "/mcp") {
+      await handleMcp(request, response);
       return;
     }
 

@@ -196,3 +196,21 @@ test("documented changes.json example matches the generated report", async () =>
 
   assert.deepEqual(report, example);
 });
+
+test("newly published lessons are not changes, but later exams are", () => {
+  const range = { start: "2026-03-02", end: "2028-03-05" };
+  const lesson = (uid, date) => ({ uid, date, summary: uid, sourceType: "regularLesson" });
+  const previous = { range, events: [lesson("a", "2026-03-30"), lesson("b", "2026-04-01")] };
+  const current = {
+    range,
+    events: [
+      lesson("a", "2026-03-30"),
+      lesson("c", "2026-03-31"),
+      lesson("published", "2026-04-02"),
+      { uid: "exam", date: "2026-05-06", summary: "Exam", sourceType: "exam" }
+    ]
+  };
+  const { added, removed } = diffSchedules(previous, current);
+  assert.deepEqual(added.map(({ uid }) => uid), ["c", "exam"]);
+  assert.deepEqual(removed.map(({ uid }) => uid), ["b"]);
+});
