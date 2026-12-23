@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { compareEvents, normalizeScheduleEvents } from "./schedule-events.mjs";
 import { normalizeExamEvents } from "./exam-events.mjs";
+import { normalizeSchoolEvents } from "./school-events.mjs";
 import { SchulmanagerApi } from "./schulmanager-api.mjs";
 import { resolveSyncRange } from "./date-range.mjs";
 import { TokenStore } from "./token-store.mjs";
@@ -15,7 +16,8 @@ export async function syncSchedule({
   futureWeeks = Number(process.env.SYNC_FUTURE_WEEKS || 2),
   includeCancelled = envFlag("SYNC_INCLUDE_CANCELLED"),
   mergeAdjacent = !envFlag("SYNC_NO_MERGE_ADJACENT"),
-  includeExams = envFlag("SYNC_EXAMS_ENABLED")
+  includeExams = envFlag("SYNC_EXAMS_ENABLED"),
+  includeSchoolEvents = envFlag("SYNC_SCHOOL_EVENTS_ENABLED")
 } = {}) {
   await mkdir(dataDir, { recursive: true });
 
@@ -46,6 +48,12 @@ export async function syncSchedule({
     const exams = await api.getExams({ ...range, student });
     const examEvents = normalizeExamEvents({ exams, timezone });
     events = [...scheduleEvents, ...examEvents].sort(compareEvents);
+  }
+  if (includeSchoolEvents) {
+    const schoolEvents = await api.getSchoolEvents(range);
+    events = [...events, ...normalizeSchoolEvents({ events: schoolEvents, timezone })].sort(
+      compareEvents
+    );
   }
 
   const generatedAt = new Date().toISOString();

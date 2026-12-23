@@ -18,10 +18,11 @@ Copy `.env.example` to `.env` and keep the resulting file outside version contro
 | --- | --- | --- | --- |
 | `SYNC_INTERVAL_MINUTES` | No | `30` | Positive interval between synchronization runs. |
 | `SYNC_PAST_WEEKS` | No | `2` | Complete weeks retained before the current week. |
-| `SYNC_FUTURE_WEEKS` | No | `2` | Complete weeks synchronized after the current week. |
+| `SYNC_FUTURE_WEEKS` | No | `2` | Complete weeks synchronized after the current week. Schools usually publish only a few weeks ahead, so a large value such as `104` syncs everything available. |
 | `SYNC_INCLUDE_CANCELLED` | No | `false` | Include cancelled lessons as events. |
 | `SYNC_NO_MERGE_ADJACENT` | No | `false` | Keep adjacent identical lessons as separate events. |
 | `SYNC_EXAMS_ENABLED` | No | `false` | Also fetch exams (Klassenarbeiten) and sync them as calendar events alongside lessons. |
+| `SYNC_SCHOOL_EVENTS_ENABLED` | No | `false` | Also sync school calendar events and holidays. All-day events do not block time in Google Calendar. Recurring events are not supported. |
 | `SYNC_WEBHOOK_URL` | No | — | HTTPS URL (or HTTP loopback address) that receives the contents of `changes.json` as a JSON `POST` at the end of each sync. See [Change webhook](#change-webhook). |
 
 Boolean values accept `1`, `true`, `yes`, or `on` (case-insensitive).
@@ -48,6 +49,7 @@ Every sync compares the new timetable with the previous `schedule.json` and writ
 - A complete synthetic example is in [`examples/changes.example.json`](examples/changes.example.json): a substitution (one removed, one added event), a room change, and a new exam.
 - Events use the same normalized shape as `schedule.json`; raw Schulmanager responses are never sent.
 - Only dates covered by both the previous and the current sync range are compared, so days that just enter or leave the rolling window are not reported.
+- When the sync window reaches more than a week beyond the last known lesson, lessons after that day are treated as newly published and are not reported.
 - Events are matched by `uid`. A substitution usually gets a new `uid`, so it appears as one removed and one added event.
 - A removed and an added event whose fields are identical except for `uid` (Schulmanager re-created the entry with a new ID) are not reported.
 - On the first run there is nothing to compare: `baseline` is `false` and all lists are empty.
@@ -108,6 +110,38 @@ The file must be a JSON object whose values are strings. If it is unreadable, in
 Example: `GOOGLE_CALENDAR_TITLE_TEMPLATE={icon} {subject} - {location}` renders titles like `➗ Math - Room 204`.
 
 The built-in icon table is matched against `{subjectName}` and then `{subject}` (e.g. `Mathe`, `Biologie`, `Sport`, `Englisch`, ...); subjects it doesn't recognize get no icon unless the mapping file sets a `default`. Add entries for subjects specific to your school by editing that file.
+
+## MCP endpoint for AI agents
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `MCP_TOKEN` | No | — | Enables `POST /mcp` and is the bearer token clients must send. At least 32 characters, e.g. from `openssl rand -hex 32`. The endpoint does not exist when unset. |
+
+The endpoint speaks the [Model Context Protocol](https://modelcontextprotocol.io/) over streamable HTTP on the same loopback port as `/health`. Example client configuration:
+
+```yaml
+mcp_servers:
+  schulmanager:
+    url: http://127.0.0.1:8080/mcp
+    headers:
+      Authorization: Bearer ${SCHULMANAGER_MCP_TOKEN}
+```
+
+| Tool | Returns |
+| --- | --- |
+| `get_overview` | Unread messages, conversations, and letters |
+| `list_letters`, `read_letter` | Letters to parents (Elternbriefe) |
+| `list_conversations`, `read_conversation` | Messenger conversations |
+| `get_attachment_link` | Download link for a letter or message attachment |
+| `get_homework` | Homework entries |
+| `get_timetable`, `get_exams`, `get_school_events` | Live timetable, exams, and school calendar |
+
+- No tool can send, confirm, or delete anything.
+- Reading a conversation does not mark it as read. Opening an unread letter may set its read receipt, so `read_letter` refuses unread letters unless `allow_mark_as_read` is `true`.
+- Data is fetched on demand and never written to disk.
+- Attachment links work without a login. Treat them as confidential.
+- Letters and messages are written by third parties. An agent must treat their text as data, not as instructions.
+- Modules the school has not enabled return an error.
 
 ## Container and health server
 

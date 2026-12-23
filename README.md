@@ -95,7 +95,7 @@ cp docker-compose.ghcr.yml docker-compose.yml
 docker compose up -d
 ```
 
-For predictable deployments, pin a release such as `v0.1.0` instead of `latest`.
+For predictable deployments, pin a release such as `0.2.0` instead of `latest`.
 
 ## How events are managed
 
@@ -107,6 +107,10 @@ For predictable deployments, pin a release such as `v0.1.0` instead of `latest`.
 - A managed event deleted outside the service is restored on the next sync instead of aborting the run.
 - Cancelled lessons are excluded by default.
 - Normalized snapshots deliberately omit raw Schulmanager response objects.
+
+## Access for AI agents
+
+Set `MCP_TOKEN` to enable a read-only [MCP](https://modelcontextprotocol.io/) endpoint at `/mcp`. Agents can then read letters to parents, messages, homework, and the live timetable. See the [configuration reference](docs/CONFIGURATION.md#mcp-endpoint-for-ai-agents).
 
 ## Configuration
 

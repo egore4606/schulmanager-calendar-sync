@@ -4,6 +4,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - Automated tests, CI, CodeQL, dependency review, releases, and GHCR publication.
@@ -13,9 +15,12 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Custom Google Calendar title templates, per-subject emoji mappings, optional cancelled-title strikethrough, and support for included cancelled and replacement-event lessons.
 - `GOOGLE_CALENDAR_KEEP_PAST_EVENTS` option to preserve managed Google Calendar events on past days when they disappear upstream.
 - `data/changes.json` with all event changes since the previous sync, plus an optional `SYNC_WEBHOOK_URL` that receives it in one request at the end of each sync.
+- Optional read-only MCP endpoint (`MCP_TOKEN`) that gives AI agents access to letters, messages, attachments, homework, timetable, exams, and school events.
+- `SYNC_SCHOOL_EVENTS_ENABLED` to sync school calendar events and holidays.
 
 ### Changed
 
+- Lessons published for the first time beyond the previously known timetable are no longer reported as changes.
 - Runtime and CI now use the latest Node.js 24 LTS line.
 - Raw Schulmanager response objects are removed before timetable snapshots are persisted.
 - Health responses no longer contain the Google Calendar ID.

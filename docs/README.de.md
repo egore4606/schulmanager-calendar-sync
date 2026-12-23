@@ -18,6 +18,7 @@
 - Räume, Lehrkräfte, Vertretungen, Sonderstunden und optionale Ausfälle;
 - anpassbare Ereignistitel, Fach-Emojis und durchgestrichene abgesagte Stunden;
 - korrekte Zeitzonen- und Sommerzeitbehandlung für `Europe/Berlin`;
+- optionaler Nur-Lese-Zugriff per MCP für KI-Agenten: Elternbriefe, Nachrichten, Hausaufgaben, Stundenplan;
 - lokaler Health-Check und privacy-reduzierte Statusdateien;
 - unprivilegierter Docker-Container mit schreibgeschütztem Dateisystem.
 

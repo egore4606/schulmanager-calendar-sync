@@ -1,3 +1,5 @@
+import { addDays } from "./date-range.mjs";
+
 const REQUEST_TIMEOUT_MS = 10000;
 
 export function getWebhookUrl(value = process.env.SYNC_WEBHOOK_URL) {
@@ -33,7 +35,11 @@ export function diffSchedules(previous, current) {
     start: maxDate(previous.range.start, current.range.start),
     end: minDate(previous.range.end, current.range.end)
   };
-  const inRange = (event) => event.date >= range.start && event.date <= range.end;
+  const publishedUntil = lessonPublicationEnd(previous);
+  const inRange = (event) =>
+    event.date >= range.start &&
+    event.date <= range.end &&
+    !(publishedUntil && isLesson(event) && event.date > publishedUntil);
 
   const before = new Map(previous.events.filter(inRange).map((e) => [e.uid, e]));
   const after = new Map(current.events.filter(inRange).map((e) => [e.uid, e]));
@@ -60,6 +66,20 @@ export function diffSchedules(previous, current) {
   }
 
   return { comparedRange: range, ...dropReissuedEvents(added, removed), changed };
+}
+
+// Schools publish lessons only a few weeks ahead. When the sync window reaches
+// clearly beyond the last lesson, later lessons are newly published days rather
+// than changes. Returns null when the window itself is the limit.
+function lessonPublicationEnd({ events, range }) {
+  const lastLesson = events
+    .filter(isLesson)
+    .reduce((latest, { date }) => (date > latest ? date : latest), "");
+  return lastLesson && addDays(lastLesson, 7) < range.end ? lastLesson : null;
+}
+
+function isLesson({ sourceType }) {
+  return !["exam", "schoolEvent"].includes(sourceType);
 }
 
 // Schulmanager sometimes re-creates an entry with a new source ID but identical
